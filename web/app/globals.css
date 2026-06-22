@@ -1,0 +1,105 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #08090a;
+  --panel: #0e0f11;
+  --text: #ededed;
+  --muted: #8b8b92;
+  --accent: #2dd4bf;          /* teal — the single accent */
+  --accent-ink: #04130f;      /* text on accent */
+  --glass-bg: rgba(255, 255, 255, 0.04);
+  --glass-border: rgba(255, 255, 255, 0.09);
+}
+
+body {
+  @apply font-sans;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Film grain overlay, sits above content but ignores pointer events. */
+body.grain::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Liquid-glass surface. */
+.glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+/* Single-accent button with a premium hover lift + glow. */
+.btn-accent {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.btn-accent:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 34px -10px var(--accent);
+}
+.btn-accent:active { transform: translateY(0); }
+
+/* Expo-out entrance: translate + fade + de-blur. */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(26px); filter: blur(10px); }
+  to   { opacity: 1; transform: translateY(0);    filter: blur(0); }
+}
+.rise { animation: rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+
+/* Slow drift for decorative blobs. */
+@keyframes drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50%      { transform: translate(3%, -4%) scale(1.06); }
+}
+.drift { animation: drift 18s ease-in-out infinite; }
+
+/* Drifting volumetric smoke — two fractal-noise layers, screen-blended over the dark canvas. */
+.smoke, .smoke2 {
+  position: fixed;
+  inset: -30%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  will-change: transform;
+  background-repeat: repeat;
+}
+.smoke {
+  z-index: -9;
+  opacity: 0.09;
+  filter: blur(14px) contrast(150%);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.011' numOctaves='3' seed='4'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+  animation: smokeA 55s ease-in-out infinite alternate;
+}
+.smoke2 {
+  z-index: -9;
+  opacity: 0.05;
+  filter: blur(8px) contrast(130%);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='500' height='500'%3E%3Cfilter id='s2'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02' numOctaves='2' seed='11'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s2)'/%3E%3C/svg%3E");
+  animation: smokeB 38s ease-in-out infinite alternate;
+}
+@keyframes smokeA {
+  0%   { transform: translate3d(-4%, -3%, 0) scale(1.15); }
+  100% { transform: translate3d(5%, 4%, 0) scale(1.32); }
+}
+@keyframes smokeB {
+  0%   { transform: translate3d(3%, 2%, 0) scale(1.2) rotate(0deg); }
+  100% { transform: translate3d(-5%, -3%, 0) scale(1.42) rotate(6deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise, .drift, .smoke, .smoke2 { animation: none !important; }
+}

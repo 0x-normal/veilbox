@@ -1,0 +1,143 @@
+"use client";
+import { useEffect, useState } from "react";
+import {
+  useAccount,
+  useConnect,
+  useDisconnect,
+  useSignMessage,
+  useWalletClient,
+  useSwitchChain,
+} from "wagmi";
+import { Providers } from "./providers";
+import { deriveIdentityFromSignature, IDENTITY_MESSAGE, type Identity } from "@/lib/identity";
+import { registry } from "@/lib/contracts";
+import { ritual } from "@/lib/chain";
+import { DM } from "./components/DM";
+import { DeadDrop } from "./components/DeadDrop";
+import { Broadcast } from "./components/Broadcast";
+import { TipLine } from "./components/TipLine";
+import { Notifications } from "./components/Notifications";
+import { Inbox } from "./components/Inbox";
+import { DecryptText } from "./components/DecryptText";
+import { Background } from "./components/Background";
+
+type Tab = "inbox" | "dm" | "deaddrop" | "broadcast" | "tipline";
+
+function Hero({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <main className="relative min-h-[100dvh] flex flex-col items-center justify-center px-6 text-center">
+      <p className="rise font-mono text-[11px] uppercase tracking-[0.3em] text-[var(--muted)]">{label}</p>
+      <h1 className="rise mt-5 font-serif italic text-7xl md:text-8xl tracking-tight" style={{ animationDelay: "0.06s" }}>
+        Veilbox
+      </h1>
+      <div className="rise mt-5" style={{ animationDelay: "0.16s" }}>{children}</div>
+    </main>
+  );
+}
+
+function App() {
+  const { address, isConnected, chainId } = useAccount();
+  const { connect, connectors } = useConnect();
+  const { disconnect } = useDisconnect();
+  const { signMessageAsync } = useSignMessage();
+  const { data: wallet } = useWalletClient();
+  const { switchChain } = useSwitchChain();
+  const [identity, setIdentity] = useState<Identity | null>(null);
+  const [tab, setTab] = useState<Tab>("inbox");
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => { setMounted(true); }, []);
+
+  async function setupIdentity() {
+    const sig = await signMessageAsync({ message: IDENTITY_MESSAGE });
+    const id = deriveIdentityFromSignature(sig);
+    setIdentity(id);
+    if (wallet) await registry(wallet).write.register([id.publicKeyHex], { account: wallet.account, chain: wallet.chain });
+  }
+
+  if (!mounted) {
+    return <Hero label="Ritual · Chain 1979"><p className="font-mono text-sm text-[var(--muted)]">Loading…</p></Hero>;
+  }
+
+  if (!isConnected) {
+    return (
+      <Hero label="Ritual · Chain 1979">
+        <DecryptText text="Encrypted messaging on Ritual." className="block font-mono text-sm md:text-base text-[var(--muted)]" />
+        <button className="btn-accent mt-8 rounded-full px-7 py-3" onClick={() => connect({ connector: connectors[0] })}>
+          Connect wallet
+        </button>
+      </Hero>
+    );
+  }
+
+  if (chainId !== ritual.id) {
+    return (
+      <Hero label="Wrong network">
+        <p className="text-[var(--muted)] mb-5">Veilbox runs on Ritual Testnet (chain 1979).</p>
+        <button className="btn-accent rounded-full px-7 py-3" onClick={() => switchChain({ chainId: ritual.id })}>
+          Switch to Ritual
+        </button>
+      </Hero>
+    );
+  }
+
+  if (!wallet) {
+    return <Hero label="Ritual · Chain 1979"><p className="font-mono text-sm text-[var(--muted)]">Loading wallet…</p></Hero>;
+  }
+
+  if (!identity) {
+    return (
+      <Hero label="Almost there">
+        <DecryptText text="Derive your encryption identity to continue." className="block font-mono text-sm text-[var(--muted)]" />
+        <p className="mt-3 font-mono text-xs text-[var(--muted)]/70">{address?.slice(0, 6)}…{address?.slice(-4)}</p>
+        <button className="btn-accent mt-7 rounded-full px-7 py-3" onClick={setupIdentity}>
+          Connect wallet
+        </button>
+      </Hero>
+    );
+  }
+
+  const tabs: [Tab, string][] = [["inbox", "Inbox"], ["dm", "DM"], ["deaddrop", "Dead-drop"], ["broadcast", "Broadcast"], ["tipline", "Whisper"]];
+  return (
+    <main className="relative mx-auto max-w-3xl px-5 py-8">
+      <header className="rise flex items-center justify-between">
+        <h1 className="font-serif italic text-3xl tracking-tight">Veilbox</h1>
+        <button className="font-mono text-xs uppercase tracking-[0.2em] text-[var(--muted)] hover:text-[var(--text)] transition-colors"
+          onClick={() => disconnect()}>Disconnect</button>
+      </header>
+
+      <nav className="rise glass mt-6 inline-flex flex-wrap gap-1 rounded-full p-1" style={{ animationDelay: "0.06s" }}>
+        {tabs.map(([t, label]) => (
+          <button key={t} onClick={() => setTab(t)}
+            className={`rounded-full px-4 py-1.5 text-sm transition-colors ${
+              tab === t ? "bg-[var(--accent)] text-[var(--accent-ink)] font-medium" : "text-[var(--muted)] hover:text-[var(--text)]"
+            }`}>
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      <section className="rise mt-7 glass rounded-2xl p-5" style={{ animationDelay: "0.12s" }}>
+        {address && <Notifications me={address} />}
+        {tab === "inbox" && <Inbox identity={identity} wallet={wallet} />}
+        {tab === "dm" && <DM identity={identity} wallet={wallet} />}
+        {tab === "deaddrop" && <DeadDrop identity={identity} wallet={wallet} />}
+        {tab === "broadcast" && <Broadcast identity={identity} wallet={wallet} />}
+        {tab === "tipline" && <TipLine identity={identity} wallet={wallet} />}
+      </section>
+
+      <p className="mt-6 text-center font-mono text-[10px] uppercase tracking-[0.25em] text-[var(--muted)]/60">
+        End-to-end encrypted · Ritual chain 1979
+      </p>
+    </main>
+  );
+}
+
+export default function Page() {
+  return (
+    <Providers>
+      <Background />
+      <App />
+    </Providers>
+  );
+}
