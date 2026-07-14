@@ -45,6 +45,7 @@ function App() {
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [tab, setTab] = useState<Tab>("inbox");
   const [mounted, setMounted] = useState(false);
+  const [showWallets, setShowWallets] = useState(false);
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -76,25 +77,21 @@ function App() {
     const options = discovered.length > 0 ? discovered : generic ? [generic] : [];
     const noWallet = options.length === 0;
     const pendingId = (variables?.connector as { id?: string } | undefined)?.id;
+    // A single wallet: connect directly. Multiple: reveal a picker on click.
+    const openPicker = () => {
+      if (options.length === 1) connect({ connector: options[0] });
+      else setShowWallets(true);
+    };
     return (
       <Hero label="Ritual · Chain 1979">
         <DecryptText text="Encrypted messaging on Ritual." className="block font-mono text-sm md:text-base text-[var(--muted)]" />
-        <div className="mt-8 flex flex-col items-center gap-2">
-          {options.map((connector) => (
-            <button
-              key={connector.id}
-              className="btn-accent rounded-full px-7 py-3 disabled:opacity-50"
-              disabled={isPending}
-              onClick={() => connect({ connector })}
-            >
-              {isPending && pendingId === connector.id
-                ? "Connecting…"
-                : options.length > 1
-                ? `Connect ${connector.name}`
-                : "Connect wallet"}
-            </button>
-          ))}
-        </div>
+        <button
+          className="btn-accent mt-8 rounded-full px-7 py-3 disabled:opacity-50"
+          disabled={isPending || noWallet}
+          onClick={openPicker}
+        >
+          {isPending ? "Connecting…" : "Connect wallet"}
+        </button>
         {noWallet && (
           <p className="mt-4 font-mono text-xs text-[var(--muted)]">
             No browser wallet detected. Install MetaMask, or open this site inside your wallet&apos;s browser.
@@ -102,6 +99,53 @@ function App() {
         )}
         {connectError && (
           <p className="mt-4 font-mono text-xs text-red-400">{connectError.message}</p>
+        )}
+
+        {showWallets && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-6"
+            onClick={() => setShowWallets(false)}
+          >
+            <div
+              className="glass w-full max-w-xs rounded-2xl p-5 text-left"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-[var(--muted)]">
+                  Choose a wallet
+                </p>
+                <button
+                  className="font-mono text-xs text-[var(--muted)] hover:text-[var(--text)] transition-colors"
+                  onClick={() => setShowWallets(false)}
+                >
+                  Close
+                </button>
+              </div>
+              <div className="mt-4 flex flex-col gap-2">
+                {options.map((connector) => {
+                  const icon = (connector as { icon?: string }).icon;
+                  const isThis = isPending && pendingId === connector.id;
+                  return (
+                    <button
+                      key={connector.id}
+                      className="flex items-center gap-3 rounded-xl border border-white/10 px-4 py-3 text-left transition-colors hover:bg-white/5 disabled:opacity-50"
+                      disabled={isPending}
+                      onClick={() => connect({ connector })}
+                    >
+                      {icon && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={icon} alt="" className="h-6 w-6 rounded-md" />
+                      )}
+                      <span className="flex-1 text-sm">{connector.name}</span>
+                      {isThis && (
+                        <span className="font-mono text-xs text-[var(--muted)]">Connecting…</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         )}
       </Hero>
     );
