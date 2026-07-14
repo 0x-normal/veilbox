@@ -41,12 +41,19 @@ function App() {
   const { disconnect } = useDisconnect();
   const { signMessageAsync } = useSignMessage();
   const { data: wallet } = useWalletClient();
-  const { switchChain } = useSwitchChain();
+  const { switchChain, error: switchError, isPending: isSwitching } = useSwitchChain();
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [tab, setTab] = useState<Tab>("inbox");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => { setMounted(true); }, []);
+
+  // Auto-switch to Ritual whenever the wallet is connected on the wrong chain.
+  useEffect(() => {
+    if (isConnected && chainId !== undefined && chainId !== ritual.id) {
+      switchChain({ chainId: ritual.id });
+    }
+  }, [isConnected, chainId, switchChain]);
 
   async function setupIdentity() {
     const sig = await signMessageAsync({ message: IDENTITY_MESSAGE });
@@ -89,10 +96,19 @@ function App() {
   if (chainId !== ritual.id) {
     return (
       <Hero label="Wrong network">
-        <p className="text-[var(--muted)] mb-5">Veilbox runs on Ritual Testnet (chain 1979).</p>
-        <button className="btn-accent rounded-full px-7 py-3" onClick={() => switchChain({ chainId: ritual.id })}>
-          Switch to Ritual
+        <p className="text-[var(--muted)] mb-5">
+          {isSwitching ? "Switching to Ritual Testnet…" : "Veilbox runs on Ritual Testnet (chain 1979)."}
+        </p>
+        <button
+          className="btn-accent rounded-full px-7 py-3 disabled:opacity-50"
+          disabled={isSwitching}
+          onClick={() => switchChain({ chainId: ritual.id })}
+        >
+          {isSwitching ? "Switching…" : "Switch to Ritual"}
         </button>
+        {switchError && (
+          <p className="mt-4 font-mono text-xs text-red-400">{switchError.message}</p>
+        )}
       </Hero>
     );
   }
@@ -107,7 +123,7 @@ function App() {
         <DecryptText text="Derive your encryption identity to continue." className="block font-mono text-sm text-[var(--muted)]" />
         <p className="mt-3 font-mono text-xs text-[var(--muted)]/70">{address?.slice(0, 6)}…{address?.slice(-4)}</p>
         <button className="btn-accent mt-7 rounded-full px-7 py-3" onClick={setupIdentity}>
-          Connect wallet
+          Derive identity
         </button>
       </Hero>
     );
