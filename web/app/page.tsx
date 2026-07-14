@@ -62,21 +62,19 @@ function App() {
     setIdentityError(null);
     setDeriving(true);
     try {
+      // Only the signature is required to enter the app.
       const sig = await signMessageAsync({ message: IDENTITY_MESSAGE });
       const id = deriveIdentityFromSignature(sig);
-      // On-chain registration is best-effort: if it fails (already registered,
-      // gas, RPC), we still let the user in with their derived identity.
-      if (wallet) {
-        try {
-          await registry(wallet).write.register([id.publicKeyHex], {
-            account: wallet.account,
-            chain: wallet.chain,
-          });
-        } catch (e) {
-          console.warn("Key registration skipped:", e);
-        }
-      }
       setIdentity(id);
+
+      // Register the public key on-chain in the background. This triggers a
+      // transaction (gas estimation + send) which can hang or be rejected in
+      // some browsers/wallets — it must never block entry into the app.
+      if (wallet) {
+        registry(wallet)
+          .write.register([id.publicKeyHex], { account: wallet.account, chain: wallet.chain })
+          .catch((e) => console.warn("Key registration skipped:", e));
+      }
     } catch (e) {
       setIdentityError(e instanceof Error ? e.message : "Failed to derive identity.");
     } finally {
