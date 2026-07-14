@@ -37,7 +37,7 @@ function Hero({ label, children }: { label: string; children: React.ReactNode })
 
 function App() {
   const { address, isConnected, chainId } = useAccount();
-  const { connect, connectors } = useConnect();
+  const { connect, connectors, error: connectError, isPending } = useConnect();
   const { disconnect } = useDisconnect();
   const { signMessageAsync } = useSignMessage();
   const { data: wallet } = useWalletClient();
@@ -60,12 +60,28 @@ function App() {
   }
 
   if (!isConnected) {
+    // Prefer a discovered/injected browser wallet; fall back to the first available.
+    const connector =
+      connectors.find((c) => c.type === "injected") ?? connectors[0];
+    const noWallet = !connector;
     return (
       <Hero label="Ritual · Chain 1979">
         <DecryptText text="Encrypted messaging on Ritual." className="block font-mono text-sm md:text-base text-[var(--muted)]" />
-        <button className="btn-accent mt-8 rounded-full px-7 py-3" onClick={() => connect({ connector: connectors[0] })}>
-          Connect wallet
+        <button
+          className="btn-accent mt-8 rounded-full px-7 py-3 disabled:opacity-50"
+          disabled={isPending || noWallet}
+          onClick={() => connector && connect({ connector })}
+        >
+          {isPending ? "Connecting…" : "Connect wallet"}
         </button>
+        {noWallet && (
+          <p className="mt-4 font-mono text-xs text-[var(--muted)]">
+            No browser wallet detected. Install MetaMask, or open this site inside your wallet&apos;s browser.
+          </p>
+        )}
+        {connectError && (
+          <p className="mt-4 font-mono text-xs text-red-400">{connectError.message}</p>
+        )}
       </Hero>
     );
   }
