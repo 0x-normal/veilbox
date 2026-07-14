@@ -46,6 +46,8 @@ function App() {
   const [tab, setTab] = useState<Tab>("inbox");
   const [mounted, setMounted] = useState(false);
   const [showWallets, setShowWallets] = useState(false);
+  const [deriving, setDeriving] = useState(false);
+  const [identityError, setIdentityError] = useState<string | null>(null);
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -57,10 +59,29 @@ function App() {
   }, [isConnected, chainId, switchChain]);
 
   async function setupIdentity() {
-    const sig = await signMessageAsync({ message: IDENTITY_MESSAGE });
-    const id = deriveIdentityFromSignature(sig);
-    setIdentity(id);
-    if (wallet) await registry(wallet).write.register([id.publicKeyHex], { account: wallet.account, chain: wallet.chain });
+    setIdentityError(null);
+    setDeriving(true);
+    try {
+      const sig = await signMessageAsync({ message: IDENTITY_MESSAGE });
+      const id = deriveIdentityFromSignature(sig);
+      // On-chain registration is best-effort: if it fails (already registered,
+      // gas, RPC), we still let the user in with their derived identity.
+      if (wallet) {
+        try {
+          await registry(wallet).write.register([id.publicKeyHex], {
+            account: wallet.account,
+            chain: wallet.chain,
+          });
+        } catch (e) {
+          console.warn("Key registration skipped:", e);
+        }
+      }
+      setIdentity(id);
+    } catch (e) {
+      setIdentityError(e instanceof Error ? e.message : "Failed to derive identity.");
+    } finally {
+      setDeriving(false);
+    }
   }
 
   if (!mounted) {
@@ -180,9 +201,16 @@ function App() {
       <Hero label="Almost there">
         <DecryptText text="Derive your encryption identity to continue." className="block font-mono text-sm text-[var(--muted)]" />
         <p className="mt-3 font-mono text-xs text-[var(--muted)]/70">{address?.slice(0, 6)}…{address?.slice(-4)}</p>
-        <button className="btn-accent mt-7 rounded-full px-7 py-3" onClick={setupIdentity}>
-          Derive identity
+        <button
+          className="btn-accent mt-7 rounded-full px-7 py-3 disabled:opacity-50"
+          disabled={deriving}
+          onClick={setupIdentity}
+        >
+          {deriving ? "Check your wallet…" : "Derive identity"}
         </button>
+        {identityError && (
+          <p className="mt-4 font-mono text-xs text-red-400">{identityError}</p>
+        )}
       </Hero>
     );
   }
