@@ -37,7 +37,7 @@ function Hero({ label, children }: { label: string; children: React.ReactNode })
 
 function App() {
   const { address, isConnected, chainId } = useAccount();
-  const { connect, connectors, error: connectError, isPending } = useConnect();
+  const { connect, connectors, error: connectError, isPending, variables } = useConnect();
   const { disconnect } = useDisconnect();
   const { signMessageAsync } = useSignMessage();
   const { data: wallet } = useWalletClient();
@@ -67,20 +67,34 @@ function App() {
   }
 
   if (!isConnected) {
-    // Prefer a discovered/injected browser wallet; fall back to the first available.
-    const connector =
-      connectors.find((c) => c.type === "injected") ?? connectors[0];
-    const noWallet = !connector;
+    // Prefer EIP-6963 discovered wallets (each installed extension gets its own
+    // connector). The generic "injected" connector targets window.ethereum, which
+    // hangs in Chrome when multiple wallet extensions fight over it. Only fall back
+    // to it when no specific wallet was discovered.
+    const discovered = connectors.filter((c) => c.type === "injected" && c.id !== "injected");
+    const generic = connectors.find((c) => c.id === "injected");
+    const options = discovered.length > 0 ? discovered : generic ? [generic] : [];
+    const noWallet = options.length === 0;
+    const pendingId = (variables?.connector as { id?: string } | undefined)?.id;
     return (
       <Hero label="Ritual · Chain 1979">
         <DecryptText text="Encrypted messaging on Ritual." className="block font-mono text-sm md:text-base text-[var(--muted)]" />
-        <button
-          className="btn-accent mt-8 rounded-full px-7 py-3 disabled:opacity-50"
-          disabled={isPending || noWallet}
-          onClick={() => connector && connect({ connector })}
-        >
-          {isPending ? "Connecting…" : "Connect wallet"}
-        </button>
+        <div className="mt-8 flex flex-col items-center gap-2">
+          {options.map((connector) => (
+            <button
+              key={connector.id}
+              className="btn-accent rounded-full px-7 py-3 disabled:opacity-50"
+              disabled={isPending}
+              onClick={() => connect({ connector })}
+            >
+              {isPending && pendingId === connector.id
+                ? "Connecting…"
+                : options.length > 1
+                ? `Connect ${connector.name}`
+                : "Connect wallet"}
+            </button>
+          ))}
+        </div>
         {noWallet && (
           <p className="mt-4 font-mono text-xs text-[var(--muted)]">
             No browser wallet detected. Install MetaMask, or open this site inside your wallet&apos;s browser.
